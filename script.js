@@ -313,7 +313,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (!hint) return;
   let dismissed = false;
   try { dismissed = sessionStorage.getItem('rotate-hint-dismissed') === '1'; } catch (e) {}
-  hint.hidden = dismissed;
+  if (dismissed) hint.hidden = true;
   close?.addEventListener('click', () => {
     hint.hidden = true;
     try { sessionStorage.setItem('rotate-hint-dismissed', '1'); } catch (e) {}
