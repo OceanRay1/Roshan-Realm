@@ -305,3 +305,17 @@ document.addEventListener('DOMContentLoaded', () => {
 
     render();
 })();
+
+// Rotate-phone hint (shown on portrait phones until dismissed)
+(() => {
+  const hint = document.getElementById('rotate-hint');
+  const close = document.getElementById('rotate-hint-close');
+  if (!hint) return;
+  let dismissed = false;
+  try { dismissed = sessionStorage.getItem('rotate-hint-dismissed') === '1'; } catch (e) {}
+  hint.hidden = dismissed;
+  close?.addEventListener('click', () => {
+    hint.hidden = true;
+    try { sessionStorage.setItem('rotate-hint-dismissed', '1'); } catch (e) {}
+  });
+})();

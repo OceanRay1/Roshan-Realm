@@ -257,3 +257,23 @@ section { scroll-margin-top: 5rem; }
 .jump a:hover { color: var(--text); text-decoration: none; }
 .jump a.active { background: var(--surface); color: var(--accent); }
 @media (max-width: 760px) { #theme-toggle { top: .6rem; right: .6rem; } .jump a { padding: .4rem .8rem; font-size: .85rem; } }
+
+/* rotate-phone hint: only on portrait phones */
+.rotate-hint { display: none; }
+@media (max-width: 760px) and (orientation: portrait) {
+  .rotate-hint:not([hidden]) {
+    position: fixed; top: .6rem; left: .6rem; right: 4rem; z-index: 40;
+    display: flex; align-items: center; gap: .6rem;
+    padding: .55rem .5rem .55rem .9rem;
+    font-size: .85rem; line-height: 1.3; color: var(--text);
+    background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
+    box-shadow: 0 8px 24px rgba(59, 42, 32, .12);
+  }
+  .rotate-hint svg { flex: 0 0 auto; color: var(--accent); }
+  .rotate-hint span { flex: 1; }
+  .rotate-hint button {
+    flex: 0 0 auto; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%;
+    background: transparent; color: var(--muted); font-size: 1.25rem; line-height: 1; cursor: pointer;
+  }
+  .rotate-hint button:hover { color: var(--accent); }
+}
