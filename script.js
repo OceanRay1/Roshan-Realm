@@ -1,22 +1,109 @@
 (() => {
   const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
-  /* ink goes down when you get to it */
-  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target) } }), { threshold: .55, rootMargin: '0px 0px -6% 0px' }); $$('.older .doodle').forEach(e => io.observe(e));/* the letter's own ink waits until you are inside */const L = $('.sheet'), ink = () => $$('.sign,.doodle', L).forEach((e, i) => setTimeout(() => e.classList.add('in'), i ? 700 : 250)); if (document.documentElement.classList.contains('walk')) { const mo = new MutationObserver(() => { if (L.classList.contains('in')) { mo.disconnect(); ink() } }); mo.observe(L, { attributes: true, attributeFilter: ['class'] }) } else ink();
+  const introPhoto = $('.intro .me'), introCopy = $('.intro-copy');
+  if (introPhoto && introCopy) {
+    const textRange = document.createRange();
+    const alignIntroPhoto = () => {
+      let textRight = -Infinity;
+      const textNodes = document.createTreeWalker(introCopy, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = textNodes.nextNode())) {
+        const text = node.textContent, start = text.search(/\S/), end = text.search(/\s*$/);
+        if (start < 0 || end <= start) continue;
+        textRange.setStart(node, start);
+        textRange.setEnd(node, end);
+        for (const rect of textRange.getClientRects()) {
+          if (rect.width && rect.height) textRight = Math.max(textRight, rect.right);
+        }
+      }
+      if (Number.isFinite(textRight)) {
+        introPhoto.style.marginRight = `${Math.max(0, introCopy.getBoundingClientRect().right - textRight)}px`;
+      }
+    };
+    new ResizeObserver(alignIntroPhoto).observe(introCopy);
+    document.fonts.ready.then(alignIntroPhoto);
+    alignIntroPhoto();
+  }
+  const L = $('.sheet'), ink = () => $$('.sign,.doodle', L).forEach((e, i) => setTimeout(() => e.classList.add('in'), i ? 700 : 250));
+  if (document.documentElement.classList.contains('walk')) {
+    const mo = new MutationObserver(() => {
+      if (L.classList.contains('in')) {
+        mo.disconnect();
+        ink();
+      }
+    });
+    mo.observe(L, { attributes: true, attributeFilter: ['class'] });
+  } else ink();
   const M = 'roshan.shivnani@gmail.com', b = $('.copy'), label = b.textContent.trim(); let tm; b.addEventListener('click', async () => { let ok = false; try { await navigator.clipboard.writeText(M); ok = true } catch (e) { const a = document.createElement('textarea'); a.value = M; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select(); try { ok = document.execCommand('copy') } catch (e) { } a.remove(); b.focus({ preventScroll: true }) } b.textContent = ok ? 'email copied' : M; clearTimeout(tm); tm = setTimeout(() => b.textContent = label, 500) });
-  /* two sheets: the letter and the older things */
-  const home = $('#home'), old = $('#older'), IN = { '#history': 0, '#older': 0, '#index': 0, '#projects': 1, '#work-experience': 1, '#education': 1, '#awards': 1, '#paper': 1, '#honors': 'awards', '#writing': 'paper' }, END = ['#letter', '#hello', '#contact', '#about', '#summary'], go = { behavior: 'instant' }; let first = true;
-  const inside = () => scrollTo({ top: $('.steps').offsetHeight || 0, ...go });
-  const route = () => {
-    const h = location.hash, on = h in IN, was = !old.hidden; home.hidden = on; old.hidden = !on; document.title = on ? 'Extended History, Roshan’s Realm' : 'Roshan’s Realm';
-    if (on) { const t = IN[h], el = t && document.getElementById(t === 1 ? h.slice(1) : t); if (el) el.scrollIntoView(was ? {} : go); else { scrollTo({ top: 0, ...go }); if (!first && !was) $('h1', old).focus({ preventScroll: true }) } }
-    /* coming back from the drawer, you are already indoors */
-    else if (was || END.includes(h)) inside(); first = false
-  };
-  document.addEventListener('click', e => { const a = e.target.closest('a[href^="#"]'); if (!a) return; const h = a.getAttribute('href'); if (h === '#home' && !home.hidden) { e.preventDefault(); scrollTo({ top: 0 }) } else if (h === location.hash) route() }); history.scrollRestoration = 'manual';
-  addEventListener('hashchange', route); route();
+  const dialog = $('#request-resume'), form = $('#resume-form'), email = $('#resume-email');
+  const status = $('#resume-status'), success = $('#resume-success'), send = $('#resume-send');
+  const cancel = $('#resume-cancel'), done = $('#resume-done');
+  let opener = null, sending = false, requestId = 0, requestController = null;
+
+  $$('[data-open-resume]').forEach(link => link.addEventListener('click', event => {
+    event.preventDefault();
+    opener = link;
+    form.reset();
+    form.hidden = false;
+    success.hidden = true;
+    status.textContent = '';
+    status.classList.remove('is-error');
+    send.disabled = false;
+    send.textContent = 'send';
+    sending = false;
+    if (!dialog.open) dialog.showModal();
+    email.focus({ preventScroll: true });
+  }));
+  [cancel, done].forEach(button => button.addEventListener('click', () => dialog.close()));
+  dialog.addEventListener('click', event => {
+    if (event.target === dialog) dialog.close();
+  });
+  dialog.addEventListener('close', () => {
+    requestId++;
+    requestController?.abort();
+    requestController = null;
+    sending = false;
+    opener?.focus({ preventScroll: true });
+  });
+  form.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (sending) return;
+    sending = true;
+    const currentRequest = ++requestId;
+    requestController = new AbortController();
+    status.textContent = 'sending...';
+    status.classList.remove('is-error');
+    send.disabled = true;
+    send.textContent = 'sending...';
+    try {
+      const response = await fetch('https://formspree.io/f/mqpbwbwl', {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        body: new FormData(form),
+        signal: requestController.signal
+      });
+      if (currentRequest !== requestId || !dialog.open) return;
+      if (!response.ok) throw new Error(`Form submission failed with status ${response.status}`);
+      status.textContent = '';
+      form.hidden = true;
+      success.hidden = false;
+      done.focus({ preventScroll: true });
+    } catch {
+      if (currentRequest !== requestId || !dialog.open) return;
+      status.textContent = "couldn't submit right now. please try again.";
+      status.classList.add('is-error');
+      send.disabled = false;
+      send.textContent = 'send';
+    } finally {
+      if (currentRequest === requestId) {
+        requestController = null;
+        sending = false;
+      }
+    }
+  });
 })();
 (() => {
-  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, A = document.querySelector('.host.a'), Z = document.querySelector('.host.z'), root = document.documentElement, main = document.querySelector('#home'), older = document.querySelector('#older'), letter = document.querySelector('.sheet'), hint = document.querySelector('.hint'), walk = root.classList.contains('walk');
+  const still = matchMedia('(prefers-reduced-motion: reduce)').matches, A = document.querySelector('.host.a'), root = document.documentElement, letter = document.querySelector('.sheet'), hint = document.querySelector('.hint'), walk = root.classList.contains('walk');
   const cv = document.createElement('canvas'), gl = cv.getContext('webgl2', { antialias: false, premultipliedAlpha: true }); if (!gl) return;
   const VS = `#version 300 es
 in vec2 p;void main(){gl_Position=vec4(p,0.,1.);}`;
@@ -124,11 +211,11 @@ void main(){vec2 p=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/res*vp;float U=max(
       fw0 = (two ? .74 : Math.min(.50, .62 * H * 1.6 / W)) * c.width / w;
     /* fit the name into the sky between the top links and the tower's weathervane */
     const tip = (.280 - cy) / (bh / z0) + .5, top = 58 / H, room = tip - .032 - top, tall = f => f * W * (F * (.86 + .23 + 1.12 * (L.length - 1) - .12)) / c.width / H,
-      fw = Math.min(fw0, fw0 * room / tall(fw0)), sy = top + Math.max(tall(fw) / 2, room * .52);
+      fw = Math.min(fw0, fw0 * room / tall(fw0)), sy = top + tall(fw) / 2 + (room - tall(fw)) * .68;
     tR = [.29 + .42 * cx, .29 + .42 * cy + (sy - .5) * uy, fw * ux, fw * W / H * (c.height / c.width) * uy]
   }
   const T = {}; let t0 = performance.now(), last = 0, n = 0, refog = 0, slow = 0, fr = 0, sp = 0, lt = 0; const bind = (u, i, t) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u, i) };
-  function pick() { let want = null; if (!main.hidden) { if (walk ? prog_ < .997 || goalA() < .997 : A.getBoundingClientRect().bottom > 0) want = A } else if (Z.getBoundingClientRect().top < innerHeight + 160) want = Z; if (want && want !== host) { host = want; host.prepend(cv); size(); prog_ = goal(); cot = 0 } return want }
+  function pick() { let want = null; if (walk ? prog_ < .997 || goalA() < .997 : A.getBoundingClientRect().bottom > 0) want = A; if (want && want !== host) { host = want; host.prepend(cv); size(); prog_ = goal(); cot = 0 } return want }
   const span_ = () => document.querySelector('.steps').offsetHeight, goalA = () => walk ? cl(scrollY / Math.max(1, span_())) : cl(-A.getBoundingClientRect().top / (A.offsetHeight * .8));
   /* how far through this view you have scrolled, 0 to 1 */
   const goal = () => { if (host === A) return goalA(); const r = host.getBoundingClientRect(); return cl((innerHeight - r.top) / (r.height * 1.02)) };
@@ -136,21 +223,21 @@ void main(){vec2 p=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/res*vp;float U=max(
   /* letter and hint ride on the same eased number as the camera */
   function reveal() { const p = walk ? prog_ : 1; if (p === pr0) return; pr0 = p; if (!walk) return; const o = ss(.80, .97, p); letter.style.opacity = o.toFixed(3); letter.style.visibility = o > .01 ? 'visible' : 'hidden'; letter.style.transform = o < 1 ? `scale(${(.955 + .045 * o).toFixed(4)})` : ''; hint.style.opacity = (1 - ss(.0, .16, p)).toFixed(3); hint.style.visibility = p > .16 ? 'hidden' : 'visible'; root.classList.toggle('inside', p > .72); if (p > .93) letter.classList.add('in') }
   function scene(dt) {
-    const g = goal(); prog_ = still ? (host === A ? 0 : 1) : lerp(prog_, g, 1 - Math.exp(-dt * (host === A ? 6.5 : 7))); if (Math.abs(g - prog_) < .0008) prog_ = g; const end = host === Z, p = end ? ez(prog_) : prog_, t = still ? 14 : (performance.now() - t0) / 1000 + 8;
+    const g = goal(); prog_ = still ? 0 : lerp(prog_, g, 1 - Math.exp(-dt * 6.5)); if (Math.abs(g - prog_) < .0008) prog_ = g; const p = walk ? prog_ : 1, t = still ? 14 : (performance.now() - t0) / 1000 + 8;
     const As = W / H, bw = As > 1.6 ? 1 : As / 1.6, bh = As > 1.6 ? 1.6 / As : 1; let z, sw, sh, cx, cy, night, rain, go = 0, flood = 0;
-    if (end || !walk) { z = end ? lerp(1.22, 1.04, p) : 1.02; sw = bw / z; sh = bh / z; const st = end ? lerp(.50, .66, p) : .56; cx = Math.min(1 - sw / 2, Math.max(sw / 2, end ? (mob ? .585 : .42) : (mob ? .585 : .50))); cy = Math.min(1.05 - sh / 2, Math.max(sh / 2 - .08, .70 - (st - .5) * sh)); night = end ? lerp(.72, 1, p) : .05; rain = end ? lerp(.8, .35, p) : 1 }
+    if (!walk) { z = 1.02; sw = bw / z; sh = bh / z; const st = .56; cx = Math.min(1 - sw / 2, Math.max(sw / 2, mob ? .585 : .50)); cy = Math.min(1.05 - sh / 2, Math.max(sh / 2 - .08, .70 - (st - .5) * sh)); night = .05; rain = 1 }
     else {/* walk: slow off the kerb, steady across the green, up the steps */
       const z0 = 1.04, w = cl(p / .90), e = .30 * w * w + .70 * ez(w), z1 = Math.max(2048 * bw / 92, 1280 * bh / 104); z = Math.exp(lerp(Math.log(z0), Math.log(z1), e)); sw = bw / z; sh = bh / z; const x0 = mob ? .578 : .50, y0 = Math.min(1 - bh / z0 / 2, .70 - (mob ? .27 : .21) * bh / z0), k = (1 - ss(0, .72, w)) * z0 / z; cx = DX + (x0 - DX) * k; cy = DY + (y0 - DY) * k; const bob = Math.sin(w * 26) * .0035 * Math.sin(w * 3.14) * sh; cy += bob; night = lerp(.05, .42, ss(0, .7, p)); rain = 1; go = w; flood = cl((p - .50) / .44)
     }
     dX = ((DX - cx) / sw + .5); dY = ((DY - cy) / sh + .5); gF = flood; gG = go;
-    cot = end ? lerp(cot, p > .72 ? 1 : 0, still ? 1 : 1 - Math.exp(-dt * 3)) : 0; mouse.sx += (mouse.x - mouse.sx) * .04; mouse.sy += (mouse.y - mouse.sy) * .04;
+    cot = 0; mouse.sx += (mouse.x - mouse.sx) * .04; mouse.sy += (mouse.y - mouse.sy) * .04;
     if (!still) { sim(dt); } else { dg.clearRect(0, 0, dc.width, dc.height); dg.drawImage(bc, 0, 0) } put(dropsT, dc);
     const d = new Date, mm = d.getMinutes() + d.getSeconds() / 60;
-    if (n++ % 2 == 0 || still || Math.abs(g - prog_) > .002) { gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, SW, SH); gl.useProgram(P1.p); const u = P1.u; gl.uniform2f(u.res, SW, SH); gl.uniform2f(u.cam, cx, cy); gl.uniform2f(u.span, sw, sh); gl.uniform1f(u.zm, z); gl.uniform2f(u.act, .5, 0); gl.uniform1f(u.t, t); gl.uniform1f(u.night, night); gl.uniform1f(u.rain, rain); gl.uniform1f(u.cot, cot); gl.uniform1f(u.hr, (d.getHours() % 12 + mm / 60) * Math.PI / 6); gl.uniform1f(u.mn, mm * Math.PI / 30); gl.uniform1f(u.mx, (mouse.sx - .5) * -2); bind(u.hills, 0, T.hills); bind(u.town, 1, T.town); bind(u.near, 2, T.near); bind(u.lights, 3, T.lights); bind(u.doorT, 4, T.doorT); bind(u.doorL, 5, T.doorL); bind(u.titleT, 6, titleT); gl.uniform4f(u.tR, ...tR); gl.uniform1f(u.tA, end || !walk ? 0 : 1 - ss(.02, .30, p)); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneT); gl.generateMipmap(gl.TEXTURE_2D) }
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(P2.p); const v = P2.u; gl.uniform2f(v.res, cv.width, cv.height); gl.uniform2f(v.vp, W, H); gl.uniform2f(v.off, (mouse.sx - .5) * -.01, (mouse.sy - .5) * -.006); gl.uniform1f(v.t, t); gl.uniform1f(v.night, night); gl.uniform1f(v.up, end ? H * .46 : 0); gl.uniform1f(v.dn, end || walk ? 0 : H * .42); gl.uniform1f(v.go, gG); gl.uniform1f(v.flood, gF); gl.uniform2f(v.door, dX, dY); bind(v.scene, 0, sceneT); bind(v.drops, 1, dropsT); bind(v.fogT, 2, fogT); gl.drawArrays(gl.TRIANGLES, 0, 3)
+    if (n++ % 2 == 0 || still || Math.abs(g - prog_) > .002) { gl.bindFramebuffer(gl.FRAMEBUFFER, fbo); gl.viewport(0, 0, SW, SH); gl.useProgram(P1.p); const u = P1.u; gl.uniform2f(u.res, SW, SH); gl.uniform2f(u.cam, cx, cy); gl.uniform2f(u.span, sw, sh); gl.uniform1f(u.zm, z); gl.uniform2f(u.act, .5, 0); gl.uniform1f(u.t, t); gl.uniform1f(u.night, night); gl.uniform1f(u.rain, rain); gl.uniform1f(u.cot, cot); gl.uniform1f(u.hr, (d.getHours() % 12 + mm / 60) * Math.PI / 6); gl.uniform1f(u.mn, mm * Math.PI / 30); gl.uniform1f(u.mx, (mouse.sx - .5) * -2); bind(u.hills, 0, T.hills); bind(u.town, 1, T.town); bind(u.near, 2, T.near); bind(u.lights, 3, T.lights); bind(u.doorT, 4, T.doorT); bind(u.doorL, 5, T.doorL); bind(u.titleT, 6, titleT); gl.uniform4f(u.tR, ...tR); gl.uniform1f(u.tA, !walk ? 0 : 1 - ss(.02, .30, p)); gl.drawArrays(gl.TRIANGLES, 0, 3); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, sceneT); gl.generateMipmap(gl.TEXTURE_2D) }
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, cv.width, cv.height); gl.useProgram(P2.p); const v = P2.u; gl.uniform2f(v.res, cv.width, cv.height); gl.uniform2f(v.vp, W, H); gl.uniform2f(v.off, (mouse.sx - .5) * -.01, (mouse.sy - .5) * -.006); gl.uniform1f(v.t, t); gl.uniform1f(v.night, night); gl.uniform1f(v.up, 0); gl.uniform1f(v.dn, walk ? 0 : H * .42); gl.uniform1f(v.go, gG); gl.uniform1f(v.flood, gF); gl.uniform2f(v.door, dX, dY); bind(v.scene, 0, sceneT); bind(v.drops, 1, dropsT); bind(v.fogT, 2, fogT); gl.drawArrays(gl.TRIANGLES, 0, 3)
   }
-  function paper(now) { if (!g3 || now - lt < 40 && !still) return; lt = now; const pr = main.hidden ? .25 + .6 * cl(scrollY / Math.max(1, root.scrollHeight - innerHeight)) : walk ? .30 : .2; sp = still ? pr : lerp(sp, pr, .12); g3.viewport(0, 0, lc.width, lc.height); g3.uniform2f(U3.res, lc.width, lc.height); g3.uniform2f(U3.vp, innerWidth, innerHeight); g3.uniform1f(U3.t, still ? 5 : now / 1000); g3.uniform1f(U3.pr, sp); g3.drawArrays(g3.TRIANGLES, 0, 3) }
+  function paper(now) { if (!g3 || now - lt < 40 && !still) return; lt = now; const pr = walk ? .30 : .2; sp = still ? pr : lerp(sp, pr, .12); g3.viewport(0, 0, lc.width, lc.height); g3.uniform2f(U3.res, lc.width, lc.height); g3.uniform2f(U3.vp, innerWidth, innerHeight); g3.uniform1f(U3.t, still ? 5 : now / 1000); g3.uniform1f(U3.pr, sp); g3.drawArrays(g3.TRIANGLES, 0, 3) }
   function loop(now) { if (!still) requestAnimationFrame(loop); const dt = Math.min(.05, (now - last) / 1000 || .016); last = now; if (document.hidden) return; paper(now); const on = pick(); reveal(); if (!on) return; if (++fr > 50) { slow = slow * .95 + (dt > .028 ? .05 : 0); if (slow > .6 && Q > .5) { Q *= .8; slow = 0; fr = 0; sizeC() } } scene(dt) }
   const load = k => new Promise(r => { const i = new Image; i.onload = () => { T[k] = tex(true, i); r() }; i.src = TEX[k] });
-  Promise.all([...Object.keys(TEX).map(load), document.fonts.load('100px Bask')]).then(() => { light(); root.classList.add('gl'); let ow = innerWidth, oh = innerHeight; addEventListener('resize', () => { if (innerWidth !== ow || Math.abs(innerHeight - oh) > 120) { ow = innerWidth; oh = innerHeight; light(); if (host) size(); if (still) loop(performance.now()) } }); if (still) { const f = () => loop(performance.now()); f(); addEventListener('scroll', () => requestAnimationFrame(f), { passive: true }); addEventListener('hashchange', () => requestAnimationFrame(f)) } else requestAnimationFrame(loop) });
+  Promise.all([...Object.keys(TEX).map(load), document.fonts.load('100px Bask')]).then(() => { light(); root.classList.add('gl'); let ow = innerWidth, oh = innerHeight; addEventListener('resize', () => { if (innerWidth !== ow || Math.abs(innerHeight - oh) > 120) { ow = innerWidth; oh = innerHeight; light(); if (host) size(); if (still) loop(performance.now()) } }); if (still) { const f = () => loop(performance.now()); f(); addEventListener('scroll', () => requestAnimationFrame(f), { passive: true }) } else requestAnimationFrame(loop) });
 })();
