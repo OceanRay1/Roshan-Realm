@@ -59,11 +59,11 @@ a:hover,.copy:hover{color:var(--terra);background-position:75px 100%}:focus-visi
 @media (min-width:521px) and (max-height:700px){.walk .inner{padding:2.6rem 0 .5rem}.inner{font-size:.855rem;line-height:1.55}.inner h1{font-size:2.1em;margin-bottom:.45rem}.inner h1 span{font-size:.45em;line-height:1.4}.inner h2{margin:.8em 0 .3em;font-size:1.25em}.inner .bio+.bio{margin-top:.55em}.inner .works li+li{margin-top:.85em}.inner .works li{line-height:1.33}.inner .works .s{line-height:1.35}.inner .fun{line-height:1.4}.inner .sign{width:10rem;margin:.55rem 0 .15rem -.2rem}.inner .row{line-height:1.65}.inner .me{width:6.2rem}}
 
 .intro{--intro-column:min(40.5rem,100%);width:min(51.25rem,100%);margin:0 auto}
-.intro-heading{display:flex;align-items:flex-start;gap:1.5rem;width:var(--intro-column);max-width:100%}
+.intro-heading{display:flex;align-items:flex-end;gap:1.5rem;width:var(--intro-column);max-width:100%}
 .intro-heading h1{display:block;font-size:2.9em;line-height:1.2;margin-bottom:0}
 .intro-heading h1 span{line-height:1.5;margin-bottom:.1rem}
 .intro-copy,.rest{width:var(--intro-column)}
-.intro .me{float:none;flex:none;width:5.625rem;margin:0 0 0 auto;padding:3px 3px 4px;border:1px solid #d5c1a3;background:var(--paper);transform:none;box-shadow:none}
+.intro .me{float:none;flex:none;width:5.625rem;margin:0 0 .55rem auto;padding:3px 3px 4px;border:1px solid #d5c1a3;background:var(--paper);transform:none;box-shadow:none}
 .intro .me img{aspect-ratio:1;object-fit:cover}
 @media (max-width:820px){.intro-heading{gap:1rem}}
 @media (min-width:521px) and (max-height:700px){.intro-heading h1{font-size:2.7em}.intro-heading h1 span{line-height:1.4}.intro .me{width:4.375rem}}

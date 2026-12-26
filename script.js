@@ -211,7 +211,7 @@ void main(){vec2 p=vec2(gl_FragCoord.x,res.y-gl_FragCoord.y)/res*vp;float U=max(
       fw0 = (two ? .74 : Math.min(.50, .62 * H * 1.6 / W)) * c.width / w;
     /* fit the name into the sky between the top links and the tower's weathervane */
     const tip = (.280 - cy) / (bh / z0) + .5, top = 58 / H, room = tip - .032 - top, tall = f => f * W * (F * (.86 + .23 + 1.12 * (L.length - 1) - .12)) / c.width / H,
-      fw = Math.min(fw0, fw0 * room / tall(fw0)), sy = top + tall(fw) / 2 + (room - tall(fw)) * .68;
+      fw = Math.min(fw0, fw0 * room / tall(fw0)), sy = top + tall(fw) / 2 + (room - tall(fw)) * .93;
     tR = [.29 + .42 * cx, .29 + .42 * cy + (sy - .5) * uy, fw * ux, fw * W / H * (c.height / c.width) * uy]
   }
   const T = {}; let t0 = performance.now(), last = 0, n = 0, refog = 0, slow = 0, fr = 0, sp = 0, lt = 0; const bind = (u, i, t) => { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, t); gl.uniform1i(u, i) };
